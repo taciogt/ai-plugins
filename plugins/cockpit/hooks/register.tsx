@@ -644,7 +644,8 @@ export const register: Register = on => {
 
   on('session.compact', async ($, e, next) => {
     const result = await next(e)
-    if (e.agentId === undefined && e.trigger !== 'precompute') {
+    // A skip (a PreCompact hook, another plugin) leaves the conversation as it was.
+    if (e.agentId === undefined && e.trigger !== 'precompute' && result.skip === undefined) {
       await update($, snap, prev => {
         const base = prev ?? EMPTY
         return { ...base, compactions: base.compactions + 1, hasCompactedSincePoint: true }

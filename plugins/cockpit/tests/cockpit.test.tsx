@@ -335,3 +335,30 @@ test('outside a git repository line 2 still holds the menu', async ($, on) => {
   expect(keys).toContain('band-hide')
   await band.unmount()
 })
+
+test('a skipped compaction is not counted', async ($, on) => {
+  seed(on)
+  let isSkipped = true
+  on('session.compact', () =>
+    isSkipped
+      ? { skip: 'blocked by a PreCompact hook' }
+      : { messages: [{ role: 'user', text: 'summary', toolUses: [] }] },
+  )
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const compact = () =>
+    $.session.compact({
+      trigger: 'manual',
+      messages: [{ role: 'user', text: 'hi', toolUses: [] }],
+    } as Parameters<typeof $.session.compact>[0])
+
+  await compact()
+  let band = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await band.find({ type: 'Text', text: /⟳/ })).toBeFalsy()
+  await band.unmount()
+
+  isSkipped = false
+  await compact()
+  band = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect((await band.find({ type: 'Text', text: /⟳/ }))?.text).toBe(' ⟳1')
+  await band.unmount()
+})
